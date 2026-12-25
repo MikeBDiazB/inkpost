@@ -6,6 +6,9 @@ const mongoose = require("mongoose");
 process.env.JWT_SECRET = "test-secret";
 const app = require("../app");
 const Image = require("../models/imageModel");
+const User = require("../models/userModel");
+const addSamples = require("../seed/addSamples");
+const { authors, posts } = require("../seed/data");
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const uploads = () => Image.countDocuments();
@@ -138,4 +141,16 @@ test("the session of a deleted account stops working", async () => {
 test("unknown addresses answer 404", async () => {
   assert.equal((await call("GET", "/posts/not-an-id")).status, 404);
   assert.equal((await call("GET", "/nothing")).status, 404);
+});
+
+test("the samples are added once, even if several servers start together or one was cut short", async () => {
+  await User.create({ ...authors[0], password: "x" }); // What an interrupted run leaves behind.
+  await Promise.all(Array.from({ length: 5 }, addSamples));
+  await addSamples();
+
+  const { body } = await call("GET", "/posts");
+  const titles = body.map((post) => post.title);
+  posts.forEach(({ title }) => assert.equal(titles.filter((other) => other === title).length, 1));
+  assert.equal(await User.countDocuments({ email: { $in: authors.map(({ email }) => email) } }), authors.length);
+  assert.equal((await fetch(`${base}/images/${body.at(-1).thumbnail}`)).status, 200);
 });
