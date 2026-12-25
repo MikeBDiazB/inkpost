@@ -2,6 +2,8 @@
 
 A blog platform where anyone can sign up, write and manage their own posts. Built with the MERN stack: MongoDB, Express, React and Node.
 
+**[Try the live demo](https://inkpost-phi.vercel.app)**. You can sign up and write: only you see it, and it is deleted after 24 hours.
+
 ![Home page with a grid of illustrated posts](docs/home.png)
 
 ## What it does
