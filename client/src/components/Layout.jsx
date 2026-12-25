@@ -1,17 +1,16 @@
+import { Outlet, ScrollRestoration } from "react-router-dom";
+import Header from "./Header";
+import Footer from "./Footer";
 
-import { Outlet } from "react-router-dom"
-import Footer from "./Footer"
-import Header from "./Header"
+const Layout = () => (
+  <>
+    <Header />
+    <main>
+      <Outlet />
+    </main>
+    <Footer />
+    <ScrollRestoration />
+  </>
+);
 
-
-const Layout = () => {
-    console.log("Layout se está renderizando");
-    return (
-    <>
-    <Header/>
-    <Outlet/>
-    <Footer/>
-    </>
-    )
-    }
-    export default Layout
+export default Layout;

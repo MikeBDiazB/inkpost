@@ -1,22 +1,16 @@
 const jwt = require("jsonwebtoken");
-const HttpError = require("../models/errorModel");
+const HttpError = require("../utils/HttpError");
 
-const authMiddleware = async (req, res, next) => {
-    const Authorization = req.headers.authorization || req.headers.authorization; // Keeping redundancy
+const authMiddleware = (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme !== "Bearer" || !token) return next(new HttpError("Log in to continue.", 401));
 
-    if (Authorization && Authorization.startsWith("Bearer")) {
-        const token = Authorization.split(" ")[1];
-
-        jwt.verify(token, process.env.JWT_SECRET, (err, info) => { 
-            if (err) {
-                return next(new HttpError("Unauthorized. Invalid token.", 403));
-            }
-            req.user = info; 
-            next(); 
-        });
-    } else {
-        return next(new HttpError("Unauthorized. Invalid token.", 402));
-    }
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    next(new HttpError("Your session has expired. Log in again.", 401));
+  }
 };
 
 module.exports = authMiddleware;

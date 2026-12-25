@@ -1,215 +1,89 @@
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken")
-const fs = require('fs')
-const path = require('path')
-const {v4:uuid} = require('uuid')
+const jwt = require("jsonwebtoken");
 const User = require("../models/userModel");
-const HttpError = require("../models/errorModel");
+const HttpError = require("../utils/HttpError");
+const asyncHandler = require("../utils/asyncHandler");
+const { saveImage, deleteImage } = require("../utils/images");
 
-//====== REGISTER A NEW USER
-// POST : api/users/register
-// UNPROTECTED
-const registerUser = async (req, res, next) => {
-  try {
-    const { name, email, password, password2 } = req.body;
+const AVATAR_LIMIT = 500_000;
+const PUBLIC_FIELDS = "name avatar posts";
 
-    if (!name || !email || !password) {
-      return next(new HttpError("Fill in all fields.", 422));
-    }
-
-    const newEmail = email.toLowerCase();
-    const emailExists = await User.findOne({ email: newEmail });
-
-    if (emailExists) {
-      return next(new HttpError("Email already exists.", 422));
-    }
-
-    if (!password || password.trim().length < 6) {
-      return next(new HttpError("Password should be at least 6 characters.", 422));
-    }
-
-    if (password !== password2) {
-      return next(new HttpError("Passwords do not match.", 422));
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const hashedPass = await bcrypt.hash(password, salt);
-    const newUser = await User.create({ name, email: newEmail, password: hashedPass });
-
-    res.status(201).json(`New user ${newUser.email} registered`);
-  } catch (error) {
-    return next(new HttpError("User registration failed.", 500));
+const hashPassword = (password, confirmation) => {
+  if (typeof password !== "string" || password.trim().length < 6) {
+    throw new HttpError("The password needs at least 6 characters.", 422);
   }
+  if (password !== confirmation) throw new HttpError("The passwords do not match.", 422);
+  return bcrypt.hash(password, 10);
 };
 
-//====== LOGIN A REGISTERED USER
-// POST : api/users/login
-// UNPROTECTED
-const loginUser = async (req, res, next) => {
-    try {
-        const { email, password } = req.body;
-        if (!email || !password) {
-            return next(new HttpError("Fill in all fields.", 422))
-        }
-        const newEmail = email.toLowerCase();
+// POST /api/users/register
+const registerUser = asyncHandler(async (req, res) => {
+  const { name, email, password, password2 } = req.body;
+  const user = await User.create({ name, email, password: await hashPassword(password, password2) });
+  res.status(201).json({ id: user.id, name: user.name });
+});
 
-        const user = await User.findOne({ email: newEmail })
-        if (!user) {
-            return next(new HttpError("Invalid credentials.", 422))
-        }
-        const comparePas = await bcrypt.compare(password, user.password)
-        if (!comparePas) {
-            return next(new HttpError("Invalid credentials.", 422))
-        }
-        const { _id: id, name } = user;
-        const token = jwt.sign({ id, name }, process.env.JWT_SECRET, { expiresIn: "1d" })
-        res.status(200).json({ token, id, name })
-    } catch (error) {
-        return next(new HttpError("Login failed. Please check your credentials.", 422))
-    }
-};
-
-//====== USER PROFILE
-// POST : api/users/:id
-// PROTECTED
-const getUser = async (req, res, next) => {
-   try {
-        const {id} = req.params;
-        const user = await User.findById(id).select('-password');
-        if(!user){
-            return next(new HttpError ("User not found.", 404))
-        }
-        res.status(200).json(user);
-   } catch (error){
-    return next (new HttpError (error))
-   }
-};
-
-//====== CHANGE USER AVATAR (profile picture)
-// POST : api/users/change-avatar
-// PROTECTED
-const changeAvatar = async (req, res, next) => {
-  try {
-    if (!req.files || !req.files.avatar) {
-      return next(new HttpError("Please choose an image.", 422));
-    }
-
-    // Find user from database
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return next(new HttpError("User not found.", 404));
-    }
-
-    // Delete old avatar if it exists
-    if (user.avatar) {
-      fs.unlink(path.join(__dirname, "..", "uploads", user.avatar), (err) => {
-        if (err && err.code !== "ENOENT") {
-          return next(new HttpError("Failed to delete old avatar.", 500));
-        }
-      });
-    }
-
-    const { avatar } = req.files;
-
-    // Check file size (limit: 500KB)
-    if (avatar.size > 500000) {
-      return next(new HttpError("Profile picture too big. Should be less than 500KB.", 422));
-    }
-
-    // Generate new unique filename
-    let fileName = avatar.name;
-    let splittedFilename = fileName.split(".");
-    let newFilename =
-      splittedFilename[0] + uuid() + "." + splittedFilename[splittedFilename.length - 1];
-
-    // Move file to the uploads directory
-    avatar.mv(path.join(__dirname, "..", "uploads", newFilename), async (err) => {
-      if (err) {
-        return next(new HttpError("Failed to upload image.", 500));
-      }
-
-      // Update user avatar in the database
-      const updatedAvatar = await User.findByIdAndUpdate(
-        req.user.id,
-        { avatar: newFilename },
-        { new: true }
-      );
-
-      if (!updatedAvatar) {
-        return next(new HttpError("Avatar couldn’t be changed.", 422));
-      }
-
-      res.status(200).json(updatedAvatar);
-    });
-  } catch (error) {
-    return next(new HttpError("Something went wrong.", 500));
+// POST /api/users/login
+const loginUser = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+  if (typeof email !== "string" || typeof password !== "string") {
+    throw new HttpError("Enter your email and password.", 422);
   }
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    throw new HttpError("Wrong email or password.", 401);
+  }
+  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+  res.json({ token, id: user.id, name: user.name, avatar: user.avatar });
+});
+
+const findUser = async (id, fields) => {
+  const user = await User.findById(id).select(fields);
+  if (!user) throw new HttpError("User not found.", 404);
+  return user;
 };
 
-module.exports = changeAvatar;
+// GET /api/users/me (protected)
+const getMe = asyncHandler(async (req, res) => {
+  res.json(await findUser(req.user.id, `${PUBLIC_FIELDS} email`));
+});
 
-//====== EDIT USER DETAILS (from profile)
-// POST : api/users/edit-user
-// PROTECTED
-const editUser = async (req, res, next) => {
-  try {
-    const { name, email, currentPassword, newPassword, confirmNewPassword } = req.body;
+// GET /api/users/:id
+const getUser = asyncHandler(async (req, res) => {
+  res.json(await findUser(req.params.id, PUBLIC_FIELDS));
+});
 
-    if (!name || !email || !currentPassword || !newPassword) {
-      return next(new HttpError("Fill in all fields.", 422));
-    }
+// GET /api/users
+const getAuthors = asyncHandler(async (req, res) => {
+  res.json(await User.find().select(PUBLIC_FIELDS).sort({ posts: -1, name: 1 }));
+});
 
-    // Get user from database
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return next(new HttpError("User not found.", 403));
-    }
+// POST /api/users/me/avatar (protected)
+const changeAvatar = asyncHandler(async (req, res) => {
+  if (!req.files?.avatar) throw new HttpError("Choose an image.", 422);
 
-    // Make sure new email doesn’t already exist
-    const emailExist = await User.findOne({ email });
-    if (emailExist && emailExist._id.toString() !== req.user.id) {
-      return next(new HttpError("Email already exists.", 422));
-    }
+  const user = await findUser(req.user.id, "avatar");
+  const previous = user.avatar;
+  user.avatar = await saveImage(req.files.avatar, AVATAR_LIMIT);
+  await user.save();
+  await deleteImage(previous);
+  res.json({ avatar: user.avatar });
+});
 
-    // Compare current password to DB password
-    const validateUserPassword = await bcrypt.compare(currentPassword, user.password);
-    if (!validateUserPassword) {
-      return next(new HttpError("Invalid current password.", 422));
-    }
+// PATCH /api/users/me (protected). The new password is optional.
+const editUser = asyncHandler(async (req, res) => {
+  const { name, email, currentPassword, newPassword, confirmNewPassword } = req.body;
 
-    // Compare new passwords
-    if (newPassword !== confirmNewPassword) {
-      return next(new HttpError("New passwords do not match.", 422));
-    }
-
-    // Hash new password
-    const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash(newPassword, salt);
-
-    // Update user info in database
-    const newInfo = await User.findByIdAndUpdate(
-      req.user.id,
-      { name, email, password: hash },
-      { new: true }
-    );
-
-    res.status(200).json(newInfo);
-  } catch (error) {
-    return next(new HttpError(error));
+  const user = await findUser(req.user.id, "+password name email avatar");
+  if (typeof currentPassword !== "string" || !(await bcrypt.compare(currentPassword, user.password))) {
+    throw new HttpError("The current password is wrong.", 422);
   }
-}
-;
 
-//====== GET AUTHORS
-// POST : api/users/authors
-// UNPROTECTED
-const getAuthors = async (req, res, next) => {
-  try {
-    const authors = await User.find().select('-password');
-    res.json(authors);
-  } catch (error) {
-    return next(new HttpError(error))
-  }
-};
+  user.name = name;
+  user.email = email;
+  if (newPassword) user.password = await hashPassword(newPassword, confirmNewPassword);
+  await user.save();
+  res.json({ id: user.id, name: user.name, email: user.email, avatar: user.avatar });
+});
 
-module.exports = { registerUser, loginUser, getUser, changeAvatar, editUser, getAuthors };
+module.exports = { registerUser, loginUser, getMe, getUser, getAuthors, changeAvatar, editUser };

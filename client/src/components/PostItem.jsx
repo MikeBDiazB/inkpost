@@ -1,29 +1,23 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
-import PostAuthor from './PostAuthor'
+import { Link } from "react-router-dom";
+import { imageUrl } from "../api";
+import PostAuthor from "./PostAuthor";
 
-const PostItem = ({ postID, category, title, description, authorID, thumbnail }) => {
-    const shortDescription = description.length > 145 ? description.slice(0, 145) + '...' : description;
-    const postTitle = title.length > 30 ? title.slice(0, 30) + '...' : title;
+const shorten = (text, length) => (text.length > length ? `${text.slice(0, length).trimEnd()}...` : text);
 
-    return (
-        <article className="post">
-            <div className="post__thumbnail">
-                <img src={thumbnail} alt={title} />
-            </div>
-            <div className="post__content">
-                <Link to={`/posts/${postID}`}>
-                    <h3>{postTitle}</h3>
-                </Link>
-                <p>{shortDescription}</p>
-                <div className="post__footer">
-                    <PostAuthor authorID={authorID} />
-                    <Link to={`/posts/categories/${category}`} className="btn category">{category}</Link>
-                </div>
-            </div>
-        </article>
-    )
-}
+const PostItem = ({ post }) => (
+  <article className="post">
+    <Link to={`/posts/${post._id}`} className="post__link">
+      <div className="post__thumbnail">
+        <img src={imageUrl(post.thumbnail)} alt="" loading="lazy" />
+      </div>
+      <h3>{shorten(post.title, 60)}</h3>
+    </Link>
+    <p>{shorten(post.description, 145)}</p>
+    <div className="post__footer">
+      <PostAuthor author={post.creator} date={post.createdAt} />
+      <Link to={`/posts/categories/${post.category}`} className="btn category">{post.category}</Link>
+    </div>
+  </article>
+);
 
 export default PostItem;
-

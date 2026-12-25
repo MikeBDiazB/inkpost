@@ -1,17 +1,24 @@
-// Unsupported (404) routes
-const notFound = (req, res, next) => {
-    const error = new Error(`Not found - ${req.originalUrl}`)
-    res.status(404)
-    next(error)
-}
+const HttpError = require("../utils/HttpError");
 
-// Middleware to handle Erros
-const errorHandler = (error, req, res, next)=> {
-if(res.headerSent) {
-    return next(error)
-}
+const notFound = (req, res, next) => next(new HttpError(`Not found: ${req.originalUrl}`, 404));
 
-res.status(error.code || 500).json({message: error.message || "an unknown error occured"})
-}
+// Turns Mongoose errors into the status they deserve and hides the details of unexpected ones.
+const toHttpError = (error) => {
+  if (error instanceof HttpError) return error;
+  if (error.name === "CastError") return new HttpError("Not found.", 404);
+  if (error.name === "ValidationError") {
+    return new HttpError(Object.values(error.errors)[0].message, 422);
+  }
+  if (error.code === 11000) return new HttpError("That email is already registered.", 422);
+  if (error.status >= 400 && error.status < 500) return new HttpError(error.message, error.status);
+  console.error(error);
+  return new HttpError("Something went wrong.", 500);
+};
 
-module.exports = {notFound, errorHandler}
+const errorHandler = (error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const { status, message } = toHttpError(error);
+  res.status(status).json({ message });
+};
+
+module.exports = { notFound, errorHandler };

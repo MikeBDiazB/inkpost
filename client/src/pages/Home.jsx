@@ -1,11 +1,5 @@
-import Posts from "../components/Posts"
+import Posts from "../components/Posts";
 
+const Home = () => <Posts path="/posts" />;
 
-
-const Home = () => {
-return (
-    <Posts/>
-)
-}
-
-export default Home
+export default Home;
