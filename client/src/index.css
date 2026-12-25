@@ -160,7 +160,7 @@ nav {
 }
 
 .nav__logo {
-    width: 15rem;
+    width: 12rem;
     display: block;
 }
 
@@ -585,7 +585,7 @@ main {
     }
 
     .nav__logo {
-        width: 11rem;
+        width: 10rem;
     }
 
     .nav__toggle-btn {

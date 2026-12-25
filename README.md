@@ -1,4 +1,4 @@
-# Blogspot
+# Inkpost
 
 A blog platform where anyone can sign up, write and manage their own posts. Built with the MERN stack: MongoDB, Express, React and Node.
 
@@ -25,7 +25,7 @@ npm run seed                         # optional: sample authors and posts
 npm run dev                          # web on http://localhost:5173
 ```
 
-After the seed you can log in as `lena@example.com` with the password `blogspot`. Those accounts are for trying the app locally, not for a public site.
+After the seed you can log in as `lena@example.com` with the password `inkpost`. Those accounts are for trying the app locally, not for a public site.
 
 To run it as in production, use `npm run build` and `npm start`: one server delivers the API and the website.
 
@@ -77,6 +77,6 @@ They run the API against a MongoDB on your machine, in a separate database that 
 
 ## Who made it
 
-[Mike Díaz](https://github.com/MikeBDiazB) and Alberto Codoñer started it in 2025. Mike finished it in December 2026, using Claude.
+[Mike Díaz](https://github.com/MikeBDiazB) and Alberto Codoñer started it in 2025, under the name Blogspot. Mike finished it in December 2026, using Claude.
 
 Apache 2.0 license.

@@ -32,7 +32,7 @@ const newUser = async (name) => {
 };
 
 before(async () => {
-  await mongoose.connect(process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/blogspot-test");
+  await mongoose.connect(process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/inkpost-test");
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
   server = app.listen(0);

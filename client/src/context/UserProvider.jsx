@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { request } from "../api";
 import { UserContext } from "./userContext";
 
-const STORAGE_KEY = "blogspot-user";
+const STORAGE_KEY = "inkpost-user";
 
 const readUser = () => {
   try {

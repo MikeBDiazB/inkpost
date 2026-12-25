@@ -1,4 +1,4 @@
-const password = "blogspot";
+const password = "inkpost";
 
 const authors = [
   { name: "Lena Park", email: "lena@example.com" },

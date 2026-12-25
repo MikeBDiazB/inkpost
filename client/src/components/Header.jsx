@@ -18,7 +18,7 @@ const Header = () => {
     <nav>
       <div className="container nav__container">
         <Link to="/" className="nav__logo" onClick={close}>
-          <img src={Logo} alt="Blogspot, home" />
+          <img src={Logo} alt="Inkpost, home" />
         </Link>
 
         <ul className={`nav__menu ${isOpen ? "open" : ""}`} id="menu">
