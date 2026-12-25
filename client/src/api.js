@@ -19,4 +19,4 @@ export const request = async (path, { method = "GET", body, token } = {}) => {
   return data;
 };
 
-export const imageUrl = (filename) => `/uploads/${filename}`;
+export const imageUrl = (id) => `/api/images/${id}`;

@@ -17,6 +17,7 @@ const Register = () => {
   return (
     <Form
       title="Register"
+      note={__DEMO__ && "This is a demo. Only you will see your account and your posts, and they are deleted after 24 hours. You can use a made-up email."}
       submitLabel="Create account"
       action={register}
       footer={<>Already have an account? <Link to="/login" className="link">Login</Link></>}

@@ -498,6 +498,13 @@ main {
     resize: vertical;
 }
 
+.form__note {
+    margin-top: 1rem;
+    padding: 0.8rem 1rem;
+    border-radius: var(--radius-2);
+    background: var(--color-white);
+}
+
 .form__error,
 .form__success {
     padding: 0.7rem 1rem;

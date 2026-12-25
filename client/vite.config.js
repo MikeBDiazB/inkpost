@@ -1,3 +1,4 @@
+import process from "node:process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -6,5 +7,6 @@ const api = "http://localhost:5001";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": api, "/uploads": api } },
+  define: { __DEMO__: process.env.DEMO === "true" },
+  server: { proxy: { "/api": api } },
 });

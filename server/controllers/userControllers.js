@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/userModel");
 const HttpError = require("../utils/HttpError");
 const asyncHandler = require("../utils/asyncHandler");
+const { newExpiry, visibleTo } = require("../utils/demo");
 const { saveImage, deleteImage } = require("../utils/images");
 
 const AVATAR_LIMIT = 500_000;
@@ -19,7 +20,12 @@ const hashPassword = (password, confirmation) => {
 // POST /api/users/register
 const registerUser = asyncHandler(async (req, res) => {
   const { name, email, password, password2 } = req.body;
-  const user = await User.create({ name, email, password: await hashPassword(password, password2) });
+  const user = await User.create({
+    name,
+    email,
+    password: await hashPassword(password, password2),
+    expiresAt: newExpiry(),
+  });
   res.status(201).json({ id: user.id, name: user.name });
 });
 
@@ -37,36 +43,39 @@ const loginUser = asyncHandler(async (req, res) => {
   res.json({ token, id: user.id, name: user.name, avatar: user.avatar });
 });
 
-const findUser = async (id, fields) => {
-  const user = await User.findById(id).select(fields);
-  if (!user) throw new HttpError("User not found.", 404);
+// The logged-in user. The account may be gone while its token is still valid.
+const findMe = async (req, fields) => {
+  const user = await User.findById(req.user.id).select(fields);
+  if (!user) throw new HttpError("This account no longer exists.", 401);
   return user;
 };
 
 // GET /api/users/me (protected)
 const getMe = asyncHandler(async (req, res) => {
-  res.json(await findUser(req.user.id, `${PUBLIC_FIELDS} email`));
+  res.json(await findMe(req, `${PUBLIC_FIELDS} email`));
 });
 
 // GET /api/users/:id
 const getUser = asyncHandler(async (req, res) => {
-  res.json(await findUser(req.params.id, PUBLIC_FIELDS));
+  const user = await User.findOne({ _id: req.params.id, ...visibleTo(req.user?.id, "_id") }).select(PUBLIC_FIELDS);
+  if (!user) throw new HttpError("User not found.", 404);
+  res.json(user);
 });
 
 // GET /api/users
 const getAuthors = asyncHandler(async (req, res) => {
-  res.json(await User.find().select(PUBLIC_FIELDS).sort({ posts: -1, name: 1 }));
+  res.json(await User.find(visibleTo(req.user?.id, "_id")).select(PUBLIC_FIELDS).sort({ posts: -1, name: 1 }));
 });
 
 // POST /api/users/me/avatar (protected)
 const changeAvatar = asyncHandler(async (req, res) => {
   if (!req.files?.avatar) throw new HttpError("Choose an image.", 422);
 
-  const user = await findUser(req.user.id, "avatar");
+  const user = await findMe(req, "avatar expiresAt");
   const previous = user.avatar;
-  user.avatar = await saveImage(req.files.avatar, AVATAR_LIMIT);
+  user.avatar = await saveImage(req.files.avatar, AVATAR_LIMIT, user.expiresAt);
   await user.save();
-  await deleteImage(previous);
+  if (previous) await deleteImage(previous);
   res.json({ avatar: user.avatar });
 });
 
@@ -74,7 +83,7 @@ const changeAvatar = asyncHandler(async (req, res) => {
 const editUser = asyncHandler(async (req, res) => {
   const { name, email, currentPassword, newPassword, confirmNewPassword } = req.body;
 
-  const user = await findUser(req.user.id, "+password name email avatar");
+  const user = await findMe(req, "+password name email avatar");
   if (typeof currentPassword !== "string" || !(await bcrypt.compare(currentPassword, user.password))) {
     throw new HttpError("The current password is wrong.", 422);
   }

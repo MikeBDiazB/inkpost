@@ -1,34 +1,31 @@
-const fs = require("fs");
-const path = require("path");
-const { randomUUID } = require("crypto");
+const Image = require("../models/imageModel");
 const HttpError = require("./HttpError");
 
-const UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(__dirname, "..", "uploads");
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const MAX_TEMPORARY_IMAGES = 150; // Keeps a public demo inside a small free database.
 
-// The extension comes from the first bytes of the file, not from the name or type the browser sends.
-const imageExtension = (data) => {
-  if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "jpg";
-  if (data.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return "png";
-  if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return "webp";
+// The type comes from the first bytes of the file, not from the name or type the browser sends.
+const imageType = (data) => {
+  if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "image/jpeg";
+  if (data.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return "image/png";
+  if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return "image/webp";
   return null;
 };
 
-const saveImage = async (file, maxBytes) => {
+const saveImage = async (file, maxBytes, expiresAt) => {
   if (Array.isArray(file)) throw new HttpError("Choose a single image.", 422);
   if (file.size > maxBytes) {
     throw new HttpError(`The image is too big. The limit is ${maxBytes / 1000} KB.`, 422);
   }
-  const extension = imageExtension(file.data);
-  if (!extension) throw new HttpError("The image must be a JPG, PNG or WebP file.", 422);
+  const type = imageType(file.data);
+  if (!type) throw new HttpError("The image must be a JPG, PNG or WebP file.", 422);
+  if (expiresAt && (await Image.countDocuments({ expiresAt: { $exists: true } })) >= MAX_TEMPORARY_IMAGES) {
+    throw new HttpError("The demo is full right now. Try again tomorrow.", 503);
+  }
 
-  const filename = `${randomUUID()}.${extension}`;
-  await file.mv(path.join(UPLOADS_DIR, filename));
-  return filename;
+  const image = await Image.create({ data: file.data, type, expiresAt });
+  return image._id;
 };
 
-const deleteImage = async (filename) => {
-  if (filename) await fs.promises.rm(path.join(UPLOADS_DIR, filename), { force: true });
-};
+const deleteImage = (id) => Image.deleteOne({ _id: id });
 
-module.exports = { UPLOADS_DIR, saveImage, deleteImage };
+module.exports = { saveImage, deleteImage };

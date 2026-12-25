@@ -13,4 +13,7 @@ const authMiddleware = (req, res, next) => {
   }
 };
 
-module.exports = authMiddleware;
+// For public addresses that show a little more to the person logged in. A bad token counts as none.
+const optionalAuth = (req, res, next) => authMiddleware(req, res, () => next());
+
+module.exports = { authMiddleware, optionalAuth };

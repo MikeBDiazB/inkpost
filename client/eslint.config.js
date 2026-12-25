@@ -7,7 +7,7 @@ export default [
   { ignores: ["dist"] },
   {
     files: ["**/*.{js,jsx}"],
-    languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    languageOptions: { globals: { ...globals.browser, __DEMO__: "readonly" }, parserOptions: { ecmaFeatures: { jsx: true } } },
     settings: { react: { version: "19" } },
     plugins: { react, "react-hooks": reactHooks },
     rules: {

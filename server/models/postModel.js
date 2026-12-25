@@ -1,4 +1,5 @@
 const { Schema, model } = require("mongoose");
+const { expiresAt } = require("../utils/demo");
 
 const CATEGORIES = [
   "Agriculture",
@@ -17,7 +18,8 @@ const postSchema = new Schema(
     category: { type: String, required: [true, "Choose a category."], enum: { values: CATEGORIES, message: "Choose a category from the list." } },
     description: { type: String, required: [true, "Write the post."], trim: true, minlength: [12, "The post needs at least 12 characters."] },
     creator: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
-    thumbnail: { type: String, required: true },
+    thumbnail: { type: Schema.Types.ObjectId, ref: "Image", required: true },
+    expiresAt,
   },
   { timestamps: true }
 );

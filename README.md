@@ -20,7 +20,7 @@ You need Node 20.19 or later and a MongoDB database, local or on Atlas.
 
 ```sh
 npm run setup
-cp server/.env.example server/.env   # then fill in MONGO_URI and JWT_SECRET
+cp server/.env.example server/.env   # then fill in MONGODB_URI and JWT_SECRET
 npm run seed                         # optional: sample authors and posts
 npm run dev                          # web on http://localhost:5173
 ```
@@ -28,6 +28,18 @@ npm run dev                          # web on http://localhost:5173
 After the seed you can log in as `lena@example.com` with the password `blogspot`. Those accounts are for trying the app locally, not for a public site.
 
 To run it as in production, use `npm run build` and `npm start`: one server delivers the API and the website.
+
+## Put a demo online
+
+The project is ready for Vercel. Import the repository and set three variables:
+
+| Variable | Value |
+|---|---|
+| `MONGODB_URI` | The address of an empty MongoDB database |
+| `JWT_SECRET` | A long random text |
+| `DEMO` | `true` |
+
+With `DEMO=true` the sample posts are added on the first visit. What a visitor creates is seen only by them and deleted after 24 hours.
 
 ## How it's built
 
@@ -44,6 +56,7 @@ server/   Express, Mongoose, JSON Web Tokens
 | POST | `/api/users/me/avatar` | Logged in |
 | GET | `/api/posts`, `/api/posts/:id` | Anyone |
 | GET | `/api/posts/categories/:category`, `/api/posts/users/:id` | Anyone |
+| GET | `/api/images/:id` | Anyone |
 | POST | `/api/posts` | Logged in |
 | PATCH, DELETE | `/api/posts/:id` | The author |
 
@@ -51,7 +64,7 @@ A few decisions worth knowing:
 
 - Passwords are hashed with bcrypt and never leave the server. Emails are not public either.
 - Only the author can change a post. The server checks it, not just the buttons.
-- An image is accepted by its content, not by its name, and it is deleted when its post is.
+- An image is accepted by its content, not by its name. Images live in the database, so the app needs no disk, and they are deleted with their post.
 - Posts are shown as plain text, so nobody can publish code that runs in a reader's browser.
 
 ## Tests
@@ -60,7 +73,7 @@ A few decisions worth knowing:
 npm test
 ```
 
-They run the API against a MongoDB on your machine, in a separate database that is emptied at the end. Set `TEST_MONGO_URI` to use another one.
+They run the API against a MongoDB on your machine, in a separate database that is emptied at the end. Set `TEST_MONGODB_URI` to use another one.
 
 ## Who made it
 

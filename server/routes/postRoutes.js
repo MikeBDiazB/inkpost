@@ -1,14 +1,14 @@
 const { Router } = require("express");
 const { createPost, getPosts, getPost, getCatPosts, getUserPosts, editPost, deletePost } = require("../controllers/postControllers");
-const authMiddleware = require("../middleware/authMiddleware");
+const { authMiddleware, optionalAuth } = require("../middleware/authMiddleware");
 
 const router = Router();
 
-router.get("/", getPosts);
+router.get("/", optionalAuth, getPosts);
 router.post("/", authMiddleware, createPost);
-router.get("/categories/:category", getCatPosts);
-router.get("/users/:id", getUserPosts);
-router.get("/:id", getPost);
+router.get("/categories/:category", optionalAuth, getCatPosts);
+router.get("/users/:id", optionalAuth, getUserPosts);
+router.get("/:id", optionalAuth, getPost);
 router.patch("/:id", authMiddleware, editPost);
 router.delete("/:id", authMiddleware, deletePost);
 
